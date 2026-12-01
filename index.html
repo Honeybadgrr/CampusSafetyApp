@@ -22,21 +22,27 @@
   <main class="container">
     <section aria-labelledby="map-heading">
       <h2 id="map-heading">Campus map</h2>
+      <p id="demo-note" class="note">Class demo. Campus safety alerts are fictional examples. Student reports are saved only in this browser.</p>
+      <fieldset id="map-filters" aria-describedby="demo-note" disabled>
+        <legend>Show on map</legend>
+        <label><input id="show-alerts" type="checkbox" checked><span class="map-symbol alert-symbol" aria-hidden="true"></span>Sample alerts</label>
+        <label><input id="show-reports" type="checkbox" checked><span class="map-symbol student-symbol" aria-hidden="true"></span>Student reports</label>
+      </fieldset>
       <p id="map-instructions">Move the mouse over the map and press <kbd>P</kbd> to drop a pin at the pointer. Drag the pin to adjust its location.</p>
-      <div id="map" role="region" aria-labelledby="map-heading" aria-describedby="map-instructions"></div>
+      <div id="map" role="region" aria-labelledby="map-heading" aria-describedby="map-instructions demo-note"></div>
       <p id="report-status" role="status"></p>
     </section>
   </main>
   <template id="report-template">
     <form id="report-form" aria-labelledby="report-heading">
-      <h3 id="report-heading">Report an incident</h3>
+      <h3 id="report-heading">Create a student report</h3>
       <p id="location" role="status"></p>
       <label for="occurred-at">Date and time of occurrence (local time)</label>
       <input id="occurred-at" type="datetime-local" required>
       <label for="description">Description</label>
       <textarea id="description" rows="4" maxlength="2000" required></textarea>
       <button class="primary" type="submit">Save report</button>
-      <p class="note">Reports stay in this browser and aren't sent to Beaver Safety.</p>
+      <p class="note">Your report is saved in this browser only.</p>
       <p id="save-status" role="status"></p>
     </form>
   </template>

@@ -1,6 +1,23 @@
 const storageKey = "campus-safety-reports";
 const reportStatus = document.querySelector("#report-status");
 
+const sampleAlerts = [
+  {
+    lat: 44.5650,
+    lng: -123.2789,
+    occurredAt: "2026-11-19T10:00:00-08:00",
+    title: "Walkway closure",
+    description: "Example advisory for a temporary pedestrian detour near the Memorial Union.",
+  },
+  {
+    lat: 44.5637,
+    lng: -123.2798,
+    occurredAt: "2026-11-19T14:30:00-08:00",
+    title: "Reduced visibility",
+    description: "Example advisory for an outdoor path with limited lighting.",
+  },
+];
+
 /** Loads the reports saved by this browser. */
 function loadReports() {
   const reports = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
@@ -23,6 +40,19 @@ function initializeMap() {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
+
+  const alertLayer = L.layerGroup().addTo(map);
+  const studentLayer = L.layerGroup().addTo(map);
+  const alertFilter = document.querySelector("#show-alerts");
+  const studentFilter = document.querySelector("#show-reports");
+
+  for (const [filter, layer] of [[alertFilter, alertLayer], [studentFilter, studentLayer]]) {
+    filter.addEventListener("change", () => {
+      if (filter.checked) layer.addTo(map);
+      else layer.remove();
+    });
+  }
+  document.querySelector("#map-filters").disabled = false;
 
   const form = document.querySelector("#report-template").content.firstElementChild.cloneNode(true);
   const locationStatus = form.querySelector("#location");
@@ -61,30 +91,48 @@ function initializeMap() {
     draftPin.openPopup();
   }
 
-  /** Adds a saved report to the map with its own popup. */
-  function showReport(report) {
+  /** Adds an incident to its source layer with a labeled popup. */
+  function showIncident(report, isSampleAlert = false) {
+    const source = isSampleAlert ? "Sample campus safety alert" : "Student report";
+    const symbol = isSampleAlert ? "alert-symbol" : "student-symbol";
+    const layer = isSampleAlert ? alertLayer : studentLayer;
     const popup = document.createElement("div");
-    const time = document.createElement("strong");
-    time.textContent = new Date(report.occurredAt).toLocaleString();
+    const heading = document.createElement("h3");
+    heading.className = "incident-source";
+    heading.textContent = source;
+    const time = document.createElement("time");
+    time.dateTime = report.occurredAt;
+    const occurredAt = new Date(report.occurredAt);
+    time.textContent = isSampleAlert
+      ? occurredAt.toLocaleString("en-US", {
+          dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles",
+        }) + " PT"
+      : occurredAt.toLocaleString();
     const description = document.createElement("p");
     description.className = "report-description";
     // Use textContent so the description stays plain text in the popup
     description.textContent = report.description;
-    popup.append(time, description);
+    popup.append(heading, time);
+    if (isSampleAlert) {
+      const title = document.createElement("p");
+      title.className = "incident-title";
+      title.textContent = report.title;
+      popup.append(title);
+    }
+    popup.append(description);
 
-    return L.circleMarker([report.lat, report.lng], {
-      bubblingMouseEvents: false,
-      radius: 8,
-      color: "#000000",
-      weight: 2,
-      fillColor: "#d73f09",
-      fillOpacity: 1,
-    }).addTo(map).bindPopup(popup);
+    return L.marker([report.lat, report.lng], {
+      title: report.title ? `${source}: ${report.title}` : source,
+      icon: L.divIcon({ className: "map-symbol " + symbol, iconSize: [18, 18] }),
+    }).addTo(layer).bindPopup(popup);
   }
 
+  for (const alert of sampleAlerts) {
+    showIncident(alert, true);
+  }
   try {
     for (const report of loadReports()) {
-      showReport(report);
+      showIncident(report);
     }
   } catch {
     reportStatus.textContent = "Saved reports could not be loaded.";
@@ -143,7 +191,9 @@ function initializeMap() {
     form.reset();
     saveStatus.textContent = "";
     reportStatus.textContent = "Report saved.";
-    showReport(report).openPopup();
+    studentFilter.checked = true;
+    studentLayer.addTo(map);
+    showIncident(report).openPopup();
   });
 }
 
