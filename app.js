@@ -7,6 +7,7 @@ const sampleAlerts = [
     lng: -123.2789,
     occurredAt: "2026-11-19T10:00:00-08:00",
     title: "Walkway closure",
+    category: "Access or closure",
     description: "Example advisory for a temporary pedestrian detour near the Memorial Union.",
   },
   {
@@ -14,6 +15,7 @@ const sampleAlerts = [
     lng: -123.2798,
     occurredAt: "2026-11-19T14:30:00-08:00",
     title: "Reduced visibility",
+    category: "Lighting or visibility",
     description: "Example advisory for an outdoor path with limited lighting.",
   },
 ];
@@ -41,23 +43,40 @@ function initializeMap() {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
 
-  const alertLayer = L.layerGroup().addTo(map);
-  const studentLayer = L.layerGroup().addTo(map);
+  const alertLayer = L.layerGroup();
+  const studentLayer = L.layerGroup();
   const alertFilter = document.querySelector("#show-alerts");
   const studentFilter = document.querySelector("#show-reports");
 
-  for (const [filter, layer] of [[alertFilter, alertLayer], [studentFilter, studentLayer]]) {
-    filter.addEventListener("change", () => {
+  const filters = document.querySelector("#map-filters");
+  const startReport = document.querySelector("#start-report");
+  const incidentList = document.querySelector("#incident-list");
+  const incidentCount = document.querySelector("#incident-count");
+  const incidents = [];
+
+  function updateIncidents() {
+    for (const [filter, layer] of [[alertFilter, alertLayer], [studentFilter, studentLayer]]) {
       if (filter.checked) layer.addTo(map);
       else layer.remove();
-    });
+    }
+
+    const visible = incidents.filter(({ isSampleAlert }) =>
+      isSampleAlert ? alertFilter.checked : studentFilter.checked);
+    visible.sort((a, b) => b.timestamp - a.timestamp);
+    incidentList.replaceChildren(...visible.map(({ item }) => item));
+    incidentCount.textContent = visible.length
+      ? `${visible.length} ${visible.length === 1 ? "incident" : "incidents"} shown · newest first`
+      : "No incidents match the selected sources.";
   }
-  document.querySelector("#map-filters").disabled = false;
+
+  filters.addEventListener("change", updateIncidents);
+  filters.disabled = false;
 
   const form = document.querySelector("#report-template").content.firstElementChild.cloneNode(true);
   const locationStatus = form.querySelector("#location");
   const descriptionInput = form.querySelector("#description");
   const timeInput = form.querySelector("#occurred-at");
+  const categoryInput = form.querySelector("#category");
   const saveStatus = form.querySelector("#save-status");
 
   // Only the pin for the current report can move
@@ -73,6 +92,9 @@ function initializeMap() {
     if (draftPin) {
       draftPin.setLatLng(latLng);
     } else {
+      const now = new Date();
+      timeInput.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+        .toISOString().slice(0, 16);
       draftPin = L.marker(latLng, {
         icon: L.divIcon({
           className: "incident-pin",
@@ -82,14 +104,32 @@ function initializeMap() {
         draggable: true,
         autoPan: true,
         zIndexOffset: 1000,
-        alt: "Incident location",
+        title: "Draft report location",
       }).addTo(map)
-        .bindPopup(form, { className: "report-popup", minWidth: 210, maxWidth: 280 })
+        .bindPopup(form, { className: "report-popup", minWidth: 210, maxWidth: 280, maxHeight: 245 })
         .on("dragend", showLocation);
     }
     showLocation();
     draftPin.openPopup();
   }
+
+  function clearDraft() {
+    draftPin?.remove();
+    draftPin = undefined;
+    form.reset();
+    descriptionInput.setCustomValidity("");
+    saveStatus.textContent = "";
+  }
+
+  startReport.disabled = false;
+  startReport.addEventListener("click", () => {
+    placePin(map.getCenter());
+    timeInput.focus();
+  });
+  form.querySelector("#cancel-report").addEventListener("click", () => {
+    clearDraft();
+    startReport.focus();
+  });
 
   /** Adds an incident to its source layer with a labeled popup. */
   function showIncident(report, isSampleAlert = false) {
@@ -113,18 +153,39 @@ function initializeMap() {
     // Use textContent so the description stays plain text in the popup
     description.textContent = report.description;
     popup.append(heading, time);
-    if (isSampleAlert) {
+    const titleText = report.title || report.category || source;
+    if (titleText !== source) {
       const title = document.createElement("p");
       title.className = "incident-title";
-      title.textContent = report.title;
+      title.textContent = titleText;
       popup.append(title);
     }
     popup.append(description);
 
-    return L.marker([report.lat, report.lng], {
+    const marker = L.marker([report.lat, report.lng], {
       title: report.title ? `${source}: ${report.title}` : source,
       icon: L.divIcon({ className: "map-symbol " + symbol, iconSize: [18, 18] }),
     }).addTo(layer).bindPopup(popup);
+
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "incident-entry";
+    const label = document.createElement("strong");
+    label.textContent = titleText;
+    const details = document.createElement("span");
+    details.textContent = source + " · " + time.textContent;
+    button.append(label, details);
+    button.addEventListener("click", () => {
+      map.panTo(marker.getLatLng(), { animate: false });
+      marker.openPopup();
+      popup.tabIndex = -1;
+      popup.focus({ preventScroll: true });
+      map.getContainer().scrollIntoView({ block: "nearest" });
+    });
+    item.append(button);
+    incidents.push({ item, isSampleAlert, timestamp: occurredAt.getTime() || 0 });
+    return marker;
   }
 
   for (const alert of sampleAlerts) {
@@ -137,6 +198,8 @@ function initializeMap() {
   } catch {
     reportStatus.textContent = "Saved reports could not be loaded.";
   }
+
+  updateIncidents();
 
   const mapContainer = map.getContainer();
   let mousePosition;
@@ -175,7 +238,7 @@ function initializeMap() {
 
     // Read the pin after dragging so we save where it ended up
     const { lat, lng } = draftPin.getLatLng().wrap();
-    const report = { lat, lng, description, occurredAt: timeInput.value };
+    const report = { lat, lng, description, category: categoryInput.value, occurredAt: timeInput.value };
     try {
       const reports = loadReports();
       reports.push(report);
@@ -186,14 +249,12 @@ function initializeMap() {
     }
 
     // Clear the form only after the report saves
-    draftPin.remove();
-    draftPin = undefined;
-    form.reset();
-    saveStatus.textContent = "";
-    reportStatus.textContent = "Report saved.";
+    clearDraft();
+    reportStatus.textContent = "Student report saved in this browser.";
     studentFilter.checked = true;
-    studentLayer.addTo(map);
-    showIncident(report).openPopup();
+    const marker = showIncident(report);
+    updateIncidents();
+    marker.openPopup();
   });
 }
 

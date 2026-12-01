@@ -21,16 +21,26 @@
   </header>
   <main class="container">
     <section aria-labelledby="map-heading">
-      <h2 id="map-heading">Campus map</h2>
       <p id="demo-note" class="note">Class demo. Campus safety alerts are fictional examples. Student reports are saved only in this browser.</p>
+      <div class="map-toolbar">
+        <h2 id="map-heading">Campus map</h2>
+        <button id="start-report" class="primary" type="button" disabled>Place report pin at map center</button>
+      </div>
+      <p id="map-instructions">Pan the map to the incident location, then use the placement button. With a mouse, hover over the location and press <kbd>P</kbd>. Drag the pin to fine-tune its position.</p>
+      <p id="report-status" role="status"></p>
       <fieldset id="map-filters" aria-describedby="demo-note" disabled>
-        <legend>Show on map</legend>
+        <legend>Filter by source</legend>
         <label><input id="show-alerts" type="checkbox" checked><span class="map-symbol alert-symbol" aria-hidden="true"></span>Sample alerts</label>
         <label><input id="show-reports" type="checkbox" checked><span class="map-symbol student-symbol" aria-hidden="true"></span>Student reports</label>
       </fieldset>
-      <p id="map-instructions">Move the mouse over the map and press <kbd>P</kbd> to drop a pin at the pointer. Drag the pin to adjust its location.</p>
-      <div id="map" role="region" aria-labelledby="map-heading" aria-describedby="map-instructions demo-note"></div>
-      <p id="report-status" role="status"></p>
+      <div class="map-layout">
+        <div id="map" role="region" aria-labelledby="map-heading" aria-describedby="map-instructions demo-note"></div>
+        <section class="incident-panel" aria-labelledby="incident-heading">
+          <h3 id="incident-heading">Incidents</h3>
+          <p id="incident-count" class="note" role="status"></p>
+          <ul id="incident-list"></ul>
+        </section>
+      </div>
     </section>
   </main>
   <template id="report-template">
@@ -39,10 +49,21 @@
       <p id="location" role="status"></p>
       <label for="occurred-at">Date and time of occurrence (local time)</label>
       <input id="occurred-at" type="datetime-local" required>
+      <label for="category">Incident type</label>
+      <select id="category" required>
+        <option value="">Select a type</option>
+        <option>Access or closure</option>
+        <option>Lighting or visibility</option>
+        <option>Traffic or transit</option>
+        <option>Other safety concern</option>
+      </select>
       <label for="description">Description</label>
-      <textarea id="description" rows="4" maxlength="2000" required></textarea>
-      <button class="primary" type="submit">Save report</button>
-      <p class="note">Your report is saved in this browser only.</p>
+      <textarea id="description" aria-describedby="report-note" rows="4" maxlength="2000" required></textarea>
+      <p id="report-note" class="note">Describe what you observed. Leave out names and other personal details. Reports stay in this browser.</p>
+      <div class="form-actions">
+        <button class="primary" type="submit">Save report</button>
+        <button id="cancel-report" type="button">Discard draft</button>
+      </div>
       <p id="save-status" role="status"></p>
     </form>
   </template>

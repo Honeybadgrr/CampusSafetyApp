@@ -85,9 +85,9 @@ label {
   font-weight: 650;
 }
 
-input, textarea, button { font: inherit; }
+input, textarea, select, button { font: inherit; }
 
-input, textarea {
+input, textarea, select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -147,4 +147,48 @@ button {
 
 @media (max-width: 46rem) {
   #map { height: 22rem; }
+}
+
+.map-toolbar, .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.map-toolbar { justify-content: space-between; }
+.map-toolbar h2, .map-toolbar .primary, .form-actions .primary { margin: 0; }
+#map-instructions { margin: 0.65rem 0; }
+#report-status:empty { display: none; }
+
+.map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  gap: 1rem;
+  align-items: start;
+}
+
+.incident-panel {
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.incident-panel h3, #incident-count { margin: 0 0 0.5rem; }
+#incident-list { list-style: none; margin: 0; padding: 0; max-height: 26rem; overflow: auto; }
+#incident-list li + li { margin-top: 0.45rem; }
+
+.incident-entry {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 0.2rem;
+}
+.incident-entry span { color: var(--muted); font-size: 0.85rem; }
+.incident-entry:hover { border-color: var(--text); }
+.incident-entry:focus-visible { outline-offset: -3px; }
+
+@media (max-width: 50rem) {
+  .map-layout { grid-template-columns: minmax(0, 1fr); }
 }
